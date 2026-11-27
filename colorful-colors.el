@@ -597,22 +597,23 @@ This is intended to be used with `colorful-extra-color-keyword-functions'."
      (when (and (buffer-live-p buffer))
        (with-current-buffer buffer
          (remove-overlays beg end 'colorful--overlay t)
-         (dolist (spec-list (append resp nil))
-           (when-let* ((color-spec (plist-get spec-list :color))
-                       (range-spec (plist-get spec-list :range))
-                       (color (color-rgb-to-hex (plist-get color-spec :red)
-                                                (plist-get color-spec :green)
-                                                (plist-get color-spec :blue)))
-                       (color-range (eglot-range-region range-spec))
-                       (ov (and (>= (car color-range) beg) (<= (cdr color-range) end)
-                                (not (colorful--find-overlay (car color-range)))
-                                (colorful--colorize-match color (car color-range) (cdr color-range)))))
-             ;; `modification-hooks' is needed here to delete the
-             ;; overlay when the color is being changed and avoid
-             ;; confusions
-             (overlay-put ov 'modification-hooks '(colorful-lsp--remove-overlay))
-             (overlay-put ov 'insert-in-front-hooks '(colorful-lsp--remove-overlay))
-             (overlay-put ov 'insert-behind-hooks '(colorful-lsp--remove-overlay)))))))
+         (mapc (lambda (spec-list)
+                 (when-let* ((color-spec (plist-get spec-list :color))
+                             (range-spec (plist-get spec-list :range))
+                             (color (color-rgb-to-hex (plist-get color-spec :red)
+                                                      (plist-get color-spec :green)
+                                                      (plist-get color-spec :blue)))
+                             (color-range (eglot-range-region range-spec))
+                             (ov (and (>= (car color-range) beg) (<= (cdr color-range) end)
+                                      (not (colorful--find-overlay (car color-range)))
+                                      (colorful--colorize-match color (car color-range) (cdr color-range)))))
+                   ;; `modification-hooks' is needed here to delete the
+                   ;; overlay when the color is being changed and avoid
+                   ;; confusions
+                   (overlay-put ov 'modification-hooks '(colorful-lsp--remove-overlay))
+                   (overlay-put ov 'insert-in-front-hooks '(colorful-lsp--remove-overlay))
+                   (overlay-put ov 'insert-behind-hooks '(colorful-lsp--remove-overlay))))
+               resp))))
    :hint :textDocument/documentColor))
 
 (defun colorful-lsp--fontify-region (beg end)
