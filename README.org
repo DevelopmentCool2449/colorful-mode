@@ -56,8 +56,8 @@ Support for color changing at region.
 ** Customizable User options
 - =colorful-allow-mouse-clicks (default: t)= If non-nil, allow using mouse buttons
   for change color.
-- =colorful-use-prefix (default: nil)= If non-nil, use prefix for preview color
-  instead highlight them.
+- =colorful-use-indicator (default: nil)= If non-nil, use prefix for preview color
+  instead highlight them.  If the value is `image', then an image is used instead of a string.
 
 #+begin_quote
 [!WARNING]
@@ -67,9 +67,9 @@ this may interfere with colorful prefix, you can disable this setting
 'css-fontify-colors' to nil
 #+end_quote
 
-- =colorful-prefix-string (default: "●")= String to be used in highlights.
-- =colorful-prefix-alignment (default: 'left)= The position to put prefix string.
-- =colorful-extra-color-keyword-functions=
+- =colorful-indicator-string (default: "●")= String to be used as indicator.
+- =colorful-indicator-alignment (default: 'left)= The position to place the indicator string.
+- =colorful-color-functions=
   List of functions to add color highlighting to colorful-color-keywords.
 - =colorful-exclude-colors (default: '("#define"))= List of keywords not to highlight.
 - =colorful-short-hex-conversions (default: t)= If non-nil, colorful
@@ -121,10 +121,10 @@ used:
 ** Enabling colors to specifics major-modes
 If you want to use CSS rgb() colors outside CSS-mode derived modes,
 you can add them to the user-option
-=colorful-extra-color-keyword-functions= in your configuration.
+=colorful-color-functions= in your configuration.
 
 #+begin_src elisp
-  (add-to-list 'colorful-extra-color-keyword-functions '(<<your-major-mode>> . colorful-add-rgb-colors))
+  (add-to-list 'colorful-color-functions '(<<your-major-mode>> . colorful-add-rgb-colors))
 #+end_src
 
 This will add CSS's rgb highlighting to =<<your-major-mode>>= mode and its derived modes.
@@ -133,7 +133,7 @@ If you want to add more than one color highlighting to the same
 major-mode (e.g. CSS's HSL and RGB together) you can use this format:
 
 #+begin_src elisp
-  (add-to-list 'colorful-extra-color-keyword-functions '(<<your-major-mode>> . (colorful-add-rgb-colors colorful-add-hsl-colors)))
+  (add-to-list 'colorful-color-functions '(<<your-major-mode>> . (colorful-add-rgb-colors colorful-add-hsl-colors)))
 #+end_src
 
 colorful provides extra functions out-the-box that enable additional
@@ -149,7 +149,7 @@ highlighting:
 - =colorful-add-latex-colors=: Enable LaTeX rgb/RGB/HTML/Grey colors highlighting.
 - =colorful-add-ansi-shell-colors=: Enable ANSI shell color codes highlighting.
 
-(See: =colorful-extra-color-keyword-functions= user-option for more details.)
+(See: =colorful-color-functions= user-option for more details.)
 
 * Usage and Installation
 Emacs-28.1 (or a higher version) is required to install colorful-mode.
@@ -169,7 +169,7 @@ Example /(Personal)/ configuration for your =init.el=:
   ;; :diminish
   ;; :ensure t ; Optional
   :custom
-  (colorful-use-prefix t)
+  (colorful-use-indicator t)
   (colorful-only-strings 'only-prog)
   (css-fontify-colors nil)
   :config

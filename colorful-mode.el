@@ -54,12 +54,16 @@
   :group 'matching)
 
 (defface colorful-base
-  '((t (:weight bold :box (:line-width -1))))
-  "Face used as base for highlight color names.
-Changing the background or foreground color will have no effect."
+  '((t (:weight bold :box (:line-width -1) :height 1.0)))
+  "Face used as base for indicators.
+This face is used to highlight the colors when `colorful-use-indicator'
+is nil, and also to control the indicator height if
+`colorful-use-indicator' is set either to non-nil or `image'."
   :group 'colorful)
 
-(defcustom colorful-extra-color-keyword-functions
+(define-obsolete-variable-alias 'colorful-extra-color-keyword-functions 'colorful-color-functions "1.3.0")
+
+(defcustom colorful-color-functions
   '(colorful-add-hex-colors
     (emacs-lisp-mode . colorful-add-emacs-color-names-colors)
     ((html-mode css-mode) .
@@ -109,56 +113,39 @@ previous call."
                         (choice :tag "Function(s)" (repeat function)
                                 function))
                   function)))
-;; TODO: (define-obsolete-variable-alias colorful-extra-color-keyword-functions colorful-color-functions "1.3.0")
 
 (defcustom colorful-allow-mouse-clicks t
   "If non-nil, allow using mouse buttons to change color."
   :type 'boolean)
 
-(defcustom colorful-use-prefix nil
-  "If non-nil, use a prefix to preview color instead of highlighting them."
-  :type 'boolean)
+(define-obsolete-variable-alias 'colorful-use-prefix 'colorful-use-indicator "1.3.0")
 
-;; (defcustom colorful-use-indicator nil
-;;   "If non-nil, use a string as indicator instead highlight.
-;;   :type 'boolean)
+(defcustom colorful-use-indicator nil
+  "If non-nil, use a string as indicator instead highlight.
+If the value is `image', then an image is used instead of a string
+defined in `colorful-indicator-string', however, if current Emacs session
+doesn't support images displaying, it will fallback to string indicator."
+  :type '(choice boolean (const :tag "Use image" image)))
 
-;; (define-obsolete-variable-alias colorful-use-prefix colorful-use-indicator "1.3.0")
+(define-obsolete-variable-alias 'colorful-prefix-string 'colorful-indicator-string "1.3.0")
 
-(defcustom colorful-prefix-string "●"
-  "String to be used in highlights.
-Only relevant if `colorful-use-prefix' is non-nil."
+(defcustom colorful-indicator-string "●"
+  "String to be used as indicator.
+Only relevant if `colorful-use-indicator' is non-nil."
   :type 'string)
 
-;; (define-obsolete-variable-alias colorful-prefix-string colorful-indicator-string "1.3.0")
+(define-obsolete-variable-alias 'colorful-prefix-alignment 'colorful-indicator-alignment "1.3.0")
 
-(defcustom colorful-prefix-alignment 'left
-  "The position to place the prefix string.
+(defcustom colorful-indicator-alignment 'left
+  "The position to place the indicator string.
 The value can be `left' or `right'.
-Only relevant if `colorful-use-prefix' is non-nil."
+Only relevant if `colorful-use-indicator' is non-nil."
   :type '(choice (const :tag "Left" left)
                  (const :tag "Right" right)))
-
-;; (defcustom colorful-indicator-alignment 'left
-;;   "The position to place the indicator string.
-;; The value can be `left' or `right'.
-;; Only relevant if `colorful-use-prefix' is non-nil."
-;;   :type '(choice (const :tag "Left" left)
-;;                  (const :tag "Right" right)))
-
-;; (define-obsolete-variable-alias colorful-prefix-alignment colorful-indicator-alignment "1.3.0")
 
 (defcustom colorful-exclude-colors '("#define")
   "List of keywords not to highlight."
   :type '(repeat string))
-
-(defcustom colorful-excluded-buffers nil
-  "Do not activate colorful in these buffers.
-In case colorful breaks a buffer, such as a buffer
-derived from `help-mode', this option can be useful for you."
-  :type '(repeat string))
-
-(make-obsolete-variable 'colorful-excluded-buffers nil "1.2.4")
 
 (defcustom colorful-short-hex-conversions t
   "If non-nil, colorful will converted long hex colors to \"#RRGGBB\" format.
@@ -405,7 +392,13 @@ BEG is the position to check for the overlay."
         (colorful-convert-and-copy-color)
       (colorful-convert-and-change-color))))
 
-;;;;; Coloring functions
+(defun colorful--mouse-indicator-changer ()
+  (call-interactively
+   (if buffer-read-only
+       #'colorful-convert-and-copy-color
+     #'colorful-change-or-copy-color)))
+
+;;;;; Converter functions
 
 (defun colorful--prompt-converter (ov prompt &optional beg end color)
   "Prompt user to convert color to other format."
@@ -442,6 +435,28 @@ CHOICE is used to get kind of color from the user."
                   color-value kind)))
       (list result beg end))))
 
+;;;;; Highlighting functions
+
+(defun colorful--make-image-indicator (color)
+  "Create a PBM square image filled with COLOR and outlined."
+  (let* ((size (max 3 (round (* 1.3 (frame-char-width)))))
+         (border (concat (make-string size ?1) "\n"))
+         (middle (concat "1" (make-string (- size 2) ?0) "1\n"))
+         (data (concat (format "P1\n%d %d\n" size size)
+                       border
+                       (apply #'concat (make-list (- size 2) middle))
+                       border)))
+    (create-image data 'pbm t :foreground (readable-foreground-color color) :background color
+                  :ascent 'center :scale (face-attribute 'colorful-base :height)
+                  :transform-smoothing nil)))
+
+(defun colorful--make-string-indicator (face map)
+  (apply #'propertize colorful-indicator-string
+         'face face
+         `(,@(when colorful-allow-mouse-clicks
+               `( mouse-face highlight
+                  keymap ,map)))))
+
 (defun colorful--colorize-match (color beg end &optional kind)
   "Create the overlay from BEG to END.
 The background uses COLOR color value.  The foreground is obtained from
@@ -452,8 +467,9 @@ color conversions.
 
 This returns the overlay."
   (let ((ov (make-overlay beg end))
-        (face (if colorful-use-prefix
-                  (list :foreground color)
+        (face (if colorful-use-indicator
+                  (list :foreground color
+                        :height (face-attribute 'colorful-base :height))
                 (list
                  :foreground (readable-foreground-color color)
                  :background color
@@ -466,10 +482,7 @@ This returns the overlay."
                        (interactive)
                        (save-excursion
                          (goto-char beg)
-                         (call-interactively
-                          (if buffer-read-only
-                              #'colorful-convert-and-copy-color
-                            #'colorful-change-or-copy-color)))))))))
+                         (colorful--mouse-indicator-changer))))))))
 
     (overlay-put ov 'colorful--overlay t) ; Define colorful overlay tag
     (overlay-put ov 'colorful--color-kind kind) ; Set kind tag
@@ -477,19 +490,19 @@ This returns the overlay."
     (overlay-put ov 'evaporate t) ; Enable auto deletion.
 
     (cond
-     (colorful-use-prefix
+     (colorful-use-indicator
       (overlay-put ov
-                   (if (eq colorful-prefix-alignment 'left)
+                   (if (eq colorful-indicator-alignment 'left)
                        'before-string
                      'after-string)
-                   (propertize "c" 'display
-                               (apply #'propertize colorful-prefix-string
-                                      'face face
-                                      `(,@(when colorful-allow-mouse-clicks
-                                            `( mouse-face highlight
-                                               keymap ,map))))))
-      ;; Use no face for matched color
-      (overlay-put ov 'face nil))
+                   (apply #'propertize "c" 'display
+                          (if (and (eq colorful-use-indicator 'image)
+                                   (display-graphic-p))
+                              (colorful--make-image-indicator color)
+                            (colorful--make-string-indicator face map))
+                          `(,@(when colorful-allow-mouse-clicks
+                                `( mouse-face highlight
+                                   keymap ,map))))))
 
      (t
       (when colorful-allow-mouse-clicks
@@ -559,12 +572,12 @@ and positions to colorize."
 ;;;; Minor mode definitions
 (defun colorful--turn-on ()
   "Helper function to turn on `colorful-mode'."
-  ;; Run functions from `colorful-extra-color-keyword-functions' list
+  ;; Run functions from `colorful-color-functions' list
   ;; for add keywords to `colorful-color-keywords'.
-  (dolist (fn colorful-extra-color-keyword-functions)
+  (dolist (fn colorful-color-functions)
     (cond
      ;; Enable some highlighting for some major modes defined in
-     ;; `colorful-extra-color-keyword-functions'
+     ;; `colorful-color-functions'
      ((and (listp fn)
            ;; For emacs < 28.1 compatibility (see: github#19)
            (seq-some #'derived-mode-p (ensure-list (car fn))))
@@ -572,7 +585,7 @@ and positions to colorize."
         (funcall fn-list)))
 
      ;; If current major mode is not derived from any mode defined in
-     ;; `colorful-extra-color-keyword-functions', use the
+     ;; `colorful-color-functions', use the
      ;; functions without the cons.
      ((functionp fn)
       (funcall fn))))
